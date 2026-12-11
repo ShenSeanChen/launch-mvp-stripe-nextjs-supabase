@@ -11,7 +11,7 @@ pointed at the Mockatoo mock Google service.
 ## Run
 
 1. Start Docker.
-2. `npm run e2e:supabase` (starts the local Supabase stack in `e2e/` and creates the mock provider)
+2. `npm run e2e:supabase` starts the local Supabase stack in `e2e/` and registers the mock provider with `npx -y @mockatoo/mockatoo@0.3.0 supabase init --providers google`
 3. `npm run test:e2e`
 
 The full sign-in test needs `MOCKATOO_TEST_EMAIL` and `MOCKATOO_TEST_PASSWORD`

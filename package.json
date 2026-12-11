@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "e2e:supabase": "npx --yes supabase@3.4.0 start --workdir e2e && sh e2e/create-mock-provider.sh",
+    "e2e:supabase": "npx --yes supabase@3.4.0 start --workdir e2e && cd e2e && npx --yes -p supabase@3.4.0 -p @mockatoo/mockatoo@0.3.0 mockatoo supabase init --providers google",
     "test:e2e": "playwright test"
   },
   "dependencies": {

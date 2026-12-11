@@ -1,0 +1,45 @@
+name: E2E sign-in
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run e2e:supabase
+
+      - name: Notice when the full sign-in test will skip
+        env:
+          MOCKATOO_TEST_EMAIL: ${{ secrets.MOCKATOO_TEST_EMAIL }}
+        run: |
+          if [ -z "$MOCKATOO_TEST_EMAIL" ]; then
+            echo "::notice::MOCKATOO_TEST_EMAIL and MOCKATOO_TEST_PASSWORD are not set; the full sign-in test will skip."
+          fi
+
+      - name: Run E2E tests
+        run: npm run test:e2e
+        env:
+          MOCKATOO_TEST_EMAIL: ${{ secrets.MOCKATOO_TEST_EMAIL }}
+          MOCKATOO_TEST_PASSWORD: ${{ secrets.MOCKATOO_TEST_PASSWORD }}
+
+      - name: Stop the local Supabase stack
+        if: always()
+        run: npx --yes supabase@3.4.0 stop --workdir e2e --no-backup

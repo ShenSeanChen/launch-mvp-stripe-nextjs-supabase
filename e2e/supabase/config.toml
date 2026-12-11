@@ -1,0 +1,25 @@
+# Local Supabase stack for the E2E sign-in test only. Start it with `npm run e2e:supabase`.
+
+project_id = "launch-mvp-e2e"
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false

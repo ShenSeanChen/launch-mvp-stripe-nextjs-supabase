@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "e2e:supabase": "npx --yes supabase@3.4.0 start --workdir e2e && cd e2e && npx -y @mockatoo/mockatoo@0.3.1 supabase init --providers google",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.4",
@@ -35,6 +37,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "1.65.1",
     "@supabase/mcp-server-supabase": "^0.3.4",
     "@types/lodash": "^4.17.14",
     "@types/node": "^20",

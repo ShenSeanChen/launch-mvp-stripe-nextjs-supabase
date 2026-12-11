@@ -6,7 +6,8 @@ import {
   Session, 
   User, 
   SupabaseClient, 
-  AuthTokenResponse 
+  AuthTokenResponse,
+  Provider
 } from '@supabase/supabase-js';
 
 interface AuthContextType {
@@ -142,7 +143,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase,
     signInWithGoogle: async () => {
       await supabase.auth.signInWithOAuth({
-        provider: 'google',
+        // Dev only: NEXT_PUBLIC_MOCK_OAUTH=true signs in through the Mockatoo mock Google provider (see e2e/README.md).
+        provider: (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_MOCK_OAUTH === 'true' ? 'custom:mockatoo-google' : 'google') as Provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback`
         }

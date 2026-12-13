@@ -14,9 +14,10 @@ import {
 } from '@/emails/templates';
 
 // Email sender configuration.
-// Update this to your verified domain in Resend.
+// Update this to your verified domain in Resend or Sequenzy.
 // For this tutorial, we use seanchen.io which is verified in Resend.
-const EMAIL_FROM = 'LaunchMVP <startup@seanchen.io>';
+const EMAIL_FROM = process.env.EMAIL_FROM || 'LaunchMVP <startup@seanchen.io>';
+const SEQUENZY_SEND_URL = 'https://api.sequenzy.com/api/v1/transactional/send';
 
 // Lazy initialization of Resend client to avoid build errors.
 let resendClient: Resend | null = null;
@@ -34,6 +35,72 @@ function getResendClient(): Resend {
     resendClient = new Resend(apiKey);
   }
   return resendClient;
+}
+
+/**
+ * Dispatches a rendered HTML email via the configured provider (default: Resend;
+ * set EMAIL_PROVIDER=sequenzy with SEQUENZY_API_KEY to send via Sequenzy).
+ */
+export async function deliverEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<SendEmailResult> {
+  const provider = (process.env.EMAIL_PROVIDER || 'resend').toLowerCase();
+
+  if (provider === 'sequenzy') {
+    const apiKey = process.env.SEQUENZY_API_KEY;
+    if (!apiKey) {
+      return {
+        success: false,
+        error: 'SEQUENZY_API_KEY environment variable is not configured',
+      };
+    }
+
+    const response = await fetch(SEQUENZY_SEND_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM || EMAIL_FROM,
+        to: params.to,
+        subject: params.subject,
+        body: params.html,
+      }),
+    });
+
+    const data = (await response.json().catch(() => null)) as {
+      success?: boolean;
+      emailSendId?: string;
+      error?: string;
+    } | null;
+
+    if (!response.ok || data?.success === false) {
+      const detail = data?.error || response.statusText || 'Unknown error';
+      return {
+        success: false,
+        error: `Sequenzy send failed (${response.status}): ${detail}`,
+      };
+    }
+
+    return { success: true, emailId: data?.emailSendId };
+  }
+
+  const resend = getResendClient();
+  const { data, error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM || EMAIL_FROM,
+    to: [params.to],
+    subject: params.subject,
+    html: params.html,
+  });
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  return { success: true, emailId: data?.id };
 }
 
 /**
@@ -62,23 +129,20 @@ export async function sendWelcomeEmail(
   props: WelcomeEmailProps
 ): Promise<SendEmailResult> {
   try {
-    const resend = getResendClient();
     const html = await render(WelcomeEmail(props));
-
-    const { data, error } = await resend.emails.send({
-      from: EMAIL_FROM,
-      to: [to],
+    const result = await deliverEmail({
+      to,
       subject: 'Welcome to LaunchMVP! 👋 Your journey starts here',
       html,
     });
 
-    if (error) {
-      console.error('[EmailService] Failed to send welcome email:', error);
-      return { success: false, error: error.message };
+    if (!result.success) {
+      console.error('[EmailService] Failed to send welcome email:', result.error);
+      return result;
     }
 
-    console.log(`[EmailService] Welcome email sent to ${to}, id: ${data?.id}`);
-    return { success: true, emailId: data?.id };
+    console.log(`[EmailService] Welcome email sent to ${to}, id: ${result.emailId}`);
+    return result;
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
     console.error('[EmailService] Error sending welcome email:', errorMessage);
@@ -98,28 +162,25 @@ export async function sendBillingConfirmationEmail(
   props: BillingConfirmationEmailProps
 ): Promise<SendEmailResult> {
   try {
-    const resend = getResendClient();
     const html = await render(BillingConfirmationEmail(props));
-
-    const { data, error } = await resend.emails.send({
-      from: EMAIL_FROM,
-      to: [to],
+    const result = await deliverEmail({
+      to,
       subject: '✓ Billing setup complete - LaunchMVP',
       html,
     });
 
-    if (error) {
+    if (!result.success) {
       console.error(
         '[EmailService] Failed to send billing confirmation email:',
-        error
+        result.error
       );
-      return { success: false, error: error.message };
+      return result;
     }
 
     console.log(
-      `[EmailService] Billing confirmation email sent to ${to}, id: ${data?.id}`
+      `[EmailService] Billing confirmation email sent to ${to}, id: ${result.emailId}`
     );
-    return { success: true, emailId: data?.id };
+    return result;
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
     console.error(
@@ -142,32 +203,26 @@ export async function sendCancellationEmail(
   props: CancellationConfirmationEmailProps
 ): Promise<SendEmailResult> {
   try {
-    const resend = getResendClient();
     const html = await render(CancellationConfirmationEmail(props));
 
     const subject = props.isAccountDeletion
       ? 'Your account has been deleted'
       : 'Your subscription has been cancelled';
 
-    const { data, error } = await resend.emails.send({
-      from: EMAIL_FROM,
-      to: [to],
-      subject,
-      html,
-    });
+    const result = await deliverEmail({ to, subject, html });
 
-    if (error) {
+    if (!result.success) {
       console.error(
         '[EmailService] Failed to send cancellation email:',
-        error
+        result.error
       );
-      return { success: false, error: error.message };
+      return result;
     }
 
     console.log(
-      `[EmailService] Cancellation email sent to ${to}, id: ${data?.id}`
+      `[EmailService] Cancellation email sent to ${to}, id: ${result.emailId}`
     );
-    return { success: true, emailId: data?.id };
+    return result;
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
     console.error(
